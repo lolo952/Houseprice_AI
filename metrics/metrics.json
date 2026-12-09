@@ -1,7 +1,7 @@
 {
-    "mae_mad": 86229.56,
-    "rmse_mad": 104347.85,
-    "r2": 0.9801,
-    "run_id": "e80b9237f11f49b1ab01b7c16cff1b56",
+    "mae_mad": 91952.45,
+    "rmse_mad": 110916.4,
+    "r2": 0.9796,
+    "run_id": "c68a66a1793241f7a9eef95070bf132f",
     "model_type": "random_forest"
 }
