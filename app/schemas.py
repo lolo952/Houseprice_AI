@@ -1,4 +1,8 @@
-from pydantic import BaseModel, Field, ConfigDict
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+ALLOWED_NEIGHBORHOODS = Literal["Ain Sebaa", "Centre", "Maarif", "Sidi Maarouf"]
 
 
 class HouseFeatures(BaseModel):
@@ -9,4 +13,4 @@ class HouseFeatures(BaseModel):
     bathrooms: int | None = Field(default=None, ge=0, le=20)
     age_years: float | None = Field(default=None, ge=0, le=200)
     distance_center_km: float | None = Field(default=None, ge=0)
-    neighborhood: str | None = None
+    neighborhood: ALLOWED_NEIGHBORHOODS | None = None

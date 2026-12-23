@@ -2,6 +2,7 @@ import joblib
 import pandas as pd
 import requests
 from pydantic import ValidationError
+
 from app.nlp import extract_features
 
 MODEL_PATH = "models/model.joblib"
@@ -40,7 +41,7 @@ def main():
     except ValidationError as error:
         print("\nDonnées invalides (rejetées par Pydantic) :")
         print(error)
-    except Exception as error:
+    except (requests.exceptions.RequestException, ValueError, KeyError) as error:
         print("\nImpossible de traiter la demande :", error)
 
 
