@@ -1,61 +1,65 @@
+"""Service HousePrice AI : une description libre en entrée, un prix estimé en sortie."""
+
+import logging
+import os
+import time
+from pathlib import Path
+
 import joblib
 import pandas as pd
 import requests
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ValidationError
+from fastapi import FastAPI, HTTPException, Request
+from pydantic import BaseModel, Field, ValidationError
 
-from app import nlp
+from app.nlp import extract_features
+from app.rules import REQUIRED_FIELDS, missing_fields
 
-MODEL_PATH = "models/model.joblib"
-REQUIRED_FIELDS = [
-    "area_m2",
-    "bedrooms",
-    "bathrooms",
-    "age_years",
-    "distance_center_km",
-    "neighborhood",
-]
+MODEL_PATH = Path(os.getenv("MODEL_PATH", "models/model.joblib"))
+model = joblib.load(MODEL_PATH) if MODEL_PATH.exists() else None
 
-app = FastAPI(title="HousePrice_AI API", version="1.0")
-_model = None
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+logger = logging.getLogger("housepriceai")
+
+app = FastAPI(title="HousePrice AI")
 
 
-def get_model():
-    global _model
-    if _model is None:
-        _model = joblib.load(MODEL_PATH)
-    return _model
+class Description(BaseModel):
+    message: str = Field(min_length=10, max_length=500)
 
 
-class EstimateRequest(BaseModel):
-    message: str
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    latency = (time.perf_counter() - start) * 1000
+    # Le texte des messages n'est jamais journalisé : il peut contenir des données personnelles.
+    logger.info(
+        '{"path": "%s", "status": %d, "latency_ms": %.1f}',
+        request.url.path,
+        response.status_code,
+        latency,
+    )
+    return response
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health():
+    return {"status": "ok", "model_loaded": model is not None}
 
 
 @app.post("/estimate")
-def estimate(payload: EstimateRequest) -> dict:
+def estimate(body: Description):
     try:
-        features = nlp.extract_features(payload.message)
-    except requests.exceptions.RequestException as err:
-        raise HTTPException(status_code=503, detail=f"Ollama indisponible : {err}") from err
-    except ValidationError as err:
-        raise HTTPException(status_code=422, detail=err.errors()) from err
-
+        features = extract_features(body.message)
+    except ValidationError as error:
+        raise HTTPException(status_code=422, detail="Données extraites invalides") from error
+    except requests.RequestException as error:
+        raise HTTPException(status_code=503, detail="LLM indisponible") from error
     values = features.model_dump()
-    missing = [name for name in REQUIRED_FIELDS if values.get(name) is None]
+    missing = missing_fields(values)
     if missing:
-        raise HTTPException(
-            status_code=422,
-            detail={"missing_fields": missing, "extracted": values},
-        )
-
-    X = pd.DataFrame([values], columns=REQUIRED_FIELDS)
-    prediction = float(get_model().predict(X)[0])
-    return {
-        "features": values,
-        "estimated_price_mad": round(prediction, 2),
-    }
+        return {"status": "incomplete", "missing": missing, "features": values}
+    if model is None:
+        raise HTTPException(status_code=503, detail="Modèle non chargé")
+    price = float(model.predict(pd.DataFrame([values], columns=REQUIRED_FIELDS))[0])
+    return {"status": "ok", "features": values, "price_mad": round(price, 2)}

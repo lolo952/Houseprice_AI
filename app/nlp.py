@@ -31,8 +31,8 @@ Message : {message}
     return response.json()["message"]["content"]
 
 
-def extract_features(message: str, temperature: float = 0) -> HouseFeatures:
-    raw = extract_raw_features(message, temperature=temperature)
+def extract_features(message: str) -> HouseFeatures:
+    raw = extract_raw_features(message)
     return HouseFeatures.model_validate_json(raw)
 
 

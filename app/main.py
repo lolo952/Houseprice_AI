@@ -37,7 +37,10 @@ def main():
         prediction = model.predict(X)[0]
         print(f"\nPrix estimé : {prediction:,.2f} MAD")
     except requests.exceptions.ConnectionError:
-        print("\nErreur de connexion : impossible de joindre Ollama sur http://localhost:11434. Vérifiez qu'Ollama est démarré.")
+        print(
+            "\nErreur de connexion : impossible de joindre Ollama sur "
+            "http://localhost:11434. Vérifiez qu'Ollama est démarré."
+        )
     except ValidationError as error:
         print("\nDonnées invalides (rejetées par Pydantic) :")
         print(error)
